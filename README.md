@@ -18,7 +18,7 @@ Clique com o botão direito na Área de Trabalho, em **Novo > Atalho**, e cole, 
 "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --app="file:///C:/Users/SEU_USUARIO/Documents/Planner/index.html"
 ```
 
-Depois, em **Propriedades > Alterar ícone**, escolha o `planner.ico`.
+Depois, em **Propriedades > Alterar ícone**, escolha o `cafe.ico`.
 
 ## Atualizar
 
