@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="theme-color" content="#1a1013">
 <title>Planner</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23402e36'/%3E%3Cg stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M9 7v18' stroke='%23ff7a64'/%3E%3Cpath d='M16 13v12' stroke='%23e9b34f'/%3E%3Cpath d='M23 19v6' stroke='%236fb8bd'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='58' fill='%23ff7a64'/%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M178 122h12a22 22 0 0 1 0 44h-20' stroke='%23f3cdbf' stroke-width='17'/%3E%3Cpath d='M76 86C64 74 88 62 76 50M113 86C101 67 125 49 113 30M150 86C138 74 162 62 150 50' stroke='%232b1a1e' stroke-width='15'/%3E%3C/g%3E%3Cpath d='M44 106h136v32a62 62 0 0 1-62 62h-12a62 62 0 0 1-62-62z' fill='%23fff3ee'/%3E%3Cpath d='M152 106h28v32a62 62 0 0 1-62 62h-12q46-16 46-62z' fill='%23f3cdbf'/%3E%3Cpath d='M66 106h30v62l-15-13-15 13z' fill='%232b1a1e'/%3E%3C/svg%3E">
 <style>
 :root{
   color-scheme:dark;
@@ -90,7 +90,7 @@ main{display:flex;flex-direction:column;overflow:hidden;margin:10px 10px 10px 0;
 .box:focus-within{border-color:var(--bone);background:var(--raise)}
 .box>input{flex:1 1 180px;width:0;background:none;border:0;outline:0;padding:8px 10px;min-height:38px}
 .new{margin-top:18px}
-.new.short{max-width:520px}
+.new.short{max-width:600px}
 .prio-pick{position:relative;display:flex;align-items:center}
 .prio-pick>.mark{position:absolute;left:12px;pointer-events:none}
 .prio-pick select{appearance:none;display:flex;align-items:center;gap:8px;background:none;border:0;min-height:38px;padding:0 12px 0 26px;border-radius:10px;cursor:pointer;transition:background-color .16s}
@@ -140,9 +140,14 @@ textarea.field{min-height:120px;line-height:1.55}
 .more>div{overflow:hidden}
 .opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px}
 .opts select,.opts .date,.opts .client-in{background:#ffffff0d;border:0;border-radius:10px;min-height:38px}
-.opts .client-in{width:auto;field-sizing:content;min-width:84px;max-width:200px;padding:0 12px;outline:0}
+.opts .client-in,.sub .client-in,.short .client-in{width:auto;field-sizing:content;min-width:84px;max-width:200px;padding:0 12px;outline:0}
 .opts .client-in::placeholder{color:var(--ink)}
 .opts .date:hover,.opts .client-in:hover,.opts .client-in:focus{background:#ffffff1c}
+/* o cliente da reunião fica discreto ao lado da data */
+.sub .client-in{background:none;border:0;border-radius:8px;min-height:32px;padding:0 8px;font-size:14px}
+.sub .client-in:hover,.sub .client-in:focus{background:#ffffff14}
+.short .client-in{background:#ffffff0d;border:0;border-radius:10px;min-height:38px;flex:none}
+.short .client-in:hover,.short .client-in:focus{background:#ffffff1c}
 .opts .btn{margin-inline-start:auto}
 .links{display:grid;justify-items:start;margin-top:6px}
 .links a{color:var(--bone);font-size:14px;line-height:30px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-underline-offset:3px}
@@ -271,6 +276,7 @@ fieldset input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width
   .body.side{grid-template-columns:minmax(0,1fr)}
   .side.open #list,.side:not(.open) #detail{display:none}.side .back{display:inline-flex}
   .t .panel{margin-inline:10px}
+  [data-form=meeting]{flex-wrap:wrap}[data-form=meeting]>input:first-child{flex-basis:100%}[data-form=meeting] .btn{margin-inline-start:auto}
 }
 @media(hover:none){.item>.x{opacity:1}}
 @media(prefers-reduced-motion:reduce){*,::before,::after,::details-content{transition-duration:.01s!important}button:active{scale:1}}
@@ -330,7 +336,7 @@ function clean(raw) {
       points: arr(p.points, x => ({id:id(x.id), kind:x.kind === 'neg' ? 'neg' : 'pos', text:s(x.text)})),
       log: arr(p.log, x => ({id:id(x.id), date:day(x.date) || today(), text:s(x.text)}))})),
     meetings: arr(raw.meetings, m => ({id:id(m.id), title:s(m.title), date:day(m.date) || today(),
-      points: arr(m.points, x => ({id:id(x.id), text:s(x.text), ticket:s(x.ticket)}))})),
+      points: arr(m.points, x => ({id:id(x.id), text:s(x.text), ticket:s(x.ticket)})), client:s(m.client)})),
   };
 }
 const blank = () => ({v:1, at:'', sample:false, tickets:[], people:[], meetings:[]});
@@ -353,8 +359,8 @@ function sample() {
       {id:'p3', name:'Caio Antunes', role:'Analista júnior', details:'Entrou há pouco tempo.', points:[P('pos','Aprende rápido e faz boas perguntas')], log:[L(-16,'Primeira entrega completa, com apoio da Lívia.')]},
       {id:'p4', name:'Nádia Torres', role:'Analista plena', details:'', points:[], log:[]}],
     meetings:[
-      {id:'m1', title:'Alinhamento semanal do projeto', date:t, points:[{id:'a1',text:'Homologação passou para a última semana do mês',ticket:''},{id:'a2',text:'Revisar documento de mapeamento',ticket:'t3'},{id:'a3',text:'Cliente pediu um relatório semanal de andamento',ticket:''}]},
-      {id:'m2', title:'Planejamento com a gerência', date:plus(t,-6), points:[{id:'b1',text:'Orçamento do treinamento aprovado',ticket:''},{id:'b2',text:'Enviar previsão de férias da equipe',ticket:''}]}]};
+      {id:'m1', title:'Alinhamento semanal do projeto', date:t, points:[{id:'a1',text:'Homologação passou para a última semana do mês',ticket:''},{id:'a2',text:'Revisar documento de mapeamento',ticket:'t3'},{id:'a3',text:'Cliente pediu um relatório semanal de andamento',ticket:''}], client:'Banco Aurora'},
+      {id:'m2', title:'Planejamento com a gerência', date:plus(t,-6), points:[{id:'b1',text:'Orçamento do treinamento aprovado',ticket:''},{id:'b2',text:'Enviar previsão de férias da equipe',ticket:''}], client:''}]};
 }
 
 // Pura, para poder ser conferida em #teste.
@@ -510,7 +516,7 @@ function renderHead(open = draft.title || draft.desc) {
       <div class="more"><div><textarea name="desc" id="new-desc" rows="2" placeholder="Descrição, link do ticket…" aria-label="Descrição do novo ticket">${esc(draft.desc || '')}</textarea>
       <div class="opts"><span class="prio-pick"><i class="mark"></i><select name="prio" id="new-prio" aria-label="Prioridade">${Object.entries(PRIO).map(([k,v]) => `<option value="${k}" ${k === (draft.prio || 'media') ? 'selected' : ''}>${v}</option>`).join('')}</select></span>${dateField('', draft.eta || '', 'ETA do novo ticket').replace('<input', '<input name="eta" id="new-eta"')}${clientField('class="client-in" name="client" id="new-client"', draft.client || '')}<button class="btn">Criar ticket</button></div></div></div></form>`,
     people:`<form class="new box short" data-form="person"><input type="text" name="name" id="new-name" placeholder="Nome da pessoa" aria-label="Nome da pessoa" required autocomplete="off"><button class="btn">Adicionar pessoa</button></form>`,
-    meetings:`<form class="new box short" data-form="meeting"><input type="text" name="title" id="new-meeting" placeholder="Título da reunião" aria-label="Título da reunião" required autocomplete="off"><button class="btn">Nova reunião</button></form>`}[view];
+    meetings:`<form class="new box short" data-form="meeting"><input type="text" name="title" id="new-meeting" placeholder="Título da reunião" aria-label="Título da reunião" required autocomplete="off">${clientField('class="client-in" name="client" id="new-meeting-client"', '')}<button class="btn">Nova reunião</button></form>`}[view];
   $('head').innerHTML = `<h1>${VIEWS[view]}</h1>${view === 'tickets' ? '<p id="sum"></p>' : ''}${form}`;
 }
 const ticketRow = t => `<li class="ticket ${t.done ? 'done' : ''} ${t.id === pick.tickets ? 'picked' : ''}" data-f="t-${t.id}">
@@ -530,7 +536,7 @@ function renderList() {
     if (g.done.length) html += `<details class="group" ${doneOpen ? 'open' : ''}><summary data-f="g-done">${I.open}Concluídos (${g.done.length})</summary><ul>${g.done.map(ticketRow).join('')}</ul></details>`;
   } else {
     const items = view === 'people' ? state.people : [...state.meetings].sort((a,b) => b.date.localeCompare(a.date));
-    const sub = x => view === 'people' ? x.log.length ? 'Último registro: ' + near(x.log.map(l => l.date).sort().at(-1)) : 'Sem registros' : `${near(x.date)}, ${x.points.length} ${x.points.length === 1 ? 'ponto' : 'pontos'}`;
+    const sub = x => view === 'people' ? x.log.length ? 'Último registro: ' + near(x.log.map(l => l.date).sort().at(-1)) : 'Sem registros' : `${near(x.date)}, ${x.client.trim() ? esc(x.client.trim()) + ', ' : ''}${x.points.length} ${x.points.length === 1 ? 'ponto' : 'pontos'}`;
     html = items.map(x => `<button class="person ${x.id === pick[view] ? 'picked' : ''}" data-act="pick:${x.id}" data-k="i-${x.id}">${x.id === pick[view] ? '<i class="pill" data-f="pill"></i>' : ''}<b>${esc(x.name ?? x.title) || 'Sem nome'}</b><small>${sub(x)}</small></button>`).join('')
       || `<p class="empty">${view === 'people' ? 'Adicione as pessoas do seu time no campo acima.' : 'Dê um título à reunião no campo acima para começar a anotar.'}</p>`;
   }
@@ -567,7 +573,7 @@ function renderDetail() {
       <label class="label" for="details" style="margin-top:30px">Detalhes</label><textarea class="field" id="details" data-b="${b}:details" data-k="details" placeholder="Objetivos, combinados, contexto">${esc(x.details)}</textarea>
       <div class="foot"><span></span><button class="link danger" data-act="del">Excluir pessoa</button></div></div>`, scope);
   } else {
-    paint($('detail'), `<div class="wrap">${back}${title('title','Título da reunião')}${dateField(b + ':date', x.date, 'Data da reunião', true)}
+    paint($('detail'), `<div class="wrap">${back}${title('title','Título da reunião')}<div class="row sub">${dateField(b + ':date', x.date, 'Data da reunião', true)}${clientField(`class="client-in" data-b="${b}:client" data-k="client"`, x.client)}</div>
       <h2 class="sec" style="margin-top:18px">O que foi discutido</h2>
       <ul>${x.points.map(p => { const t = state.tickets.find(t => t.id === p.ticket); return `<li class="item point ${t ? 'sent' : ''}" data-f="x-${p.id}"><textarea class="bare" rows="1" data-point="${p.id}" data-b="${b}:points:${p.id}:text" data-k="x-${p.id}" aria-label="Ponto discutido">${esc(p.text)}</textarea>${t ? `<button class="link" data-act="go:tickets:${t.id}">Ver ticket${t.done ? ' (concluído)' : ''}</button>` : `<button class="link" data-act="convert:${p.id}">Virar ticket${I.go}</button>`}${X('sub:points:' + p.id, 'Excluir ponto')}</li>`; }).join('')}</ul>
       <button class="link" data-act="addpoint" style="margin-top:10px">${I.plus}Novo ponto</button>
@@ -625,7 +631,7 @@ const actions = {
   convert: id => {
     const m = current(), p = m.points.find(p => p.id === id);
     if (!p.text.trim()) return focusPoint(id);
-    const t = {id:uid(), title:p.text.trim(), prio:'media', eta:'', desc:'', done:'', meeting:m.id, client:''};
+    const t = {id:uid(), title:p.text.trim(), prio:'media', eta:'', desc:'', done:'', meeting:m.id, client:m.client.trim()};
     state.tickets.push(t); p.ticket = t.id; refresh(); toast('Ticket criado, com prioridade média e sem ETA.');
   },
   reset: () => { const old = state; state = blank(); resetPick(); save(); renderAll(); toast('Exemplos removidos.', () => { state = old; resetPick(); save(); renderAll(); }); },
@@ -696,9 +702,9 @@ $('cal').addEventListener('keydown', e => {
 /* ---------- sugestões de cliente: os nomes já usados, do mais frequente ao menos ---------- */
 const plain = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 let sugFor = null, sugAt = -1;
-function openSug(input) {
-  const n = {}, q = plain(input.value);
-  for (const t of state.tickets) { const c = t.client.trim(); if (c && t.id !== pick.tickets || c && input.id) n[c] = (n[c] || 0) + 1; }
+function openSug(input, all) {
+  const n = {}, q = all ? '' : plain(input.value);
+  for (const t of [...state.tickets, ...state.meetings]) { const c = t.client.trim(); if (c && (input.id || t.id !== pick[view])) n[c] = (n[c] || 0) + 1; }
   const names = Object.keys(n).filter(c => plain(c).includes(q) && c !== input.value).sort((a,b) => n[b] - n[a] || a.localeCompare(b)).slice(0, 6);
   if (!names.length) return closeSug();
   sugFor = input; sugAt = -1;
@@ -718,7 +724,7 @@ function sugKey(e) {
   if (e.key === 'Escape') { closeSug(); return true; }
   return false;
 }
-document.addEventListener('focusin', e => { if ('client' in e.target.dataset) openSug(e.target); });
+document.addEventListener('focusin', e => { if ('client' in e.target.dataset) openSug(e.target, true); });
 document.addEventListener('focusout', e => { if (e.target === sugFor) closeSug(); });
 document.addEventListener('input', e => { if ('client' in e.target.dataset && e.detail !== 'sug') openSug(e.target); });
 $('sug').addEventListener('pointerdown', e => e.preventDefault());
@@ -768,7 +774,7 @@ document.addEventListener('submit', e => {
   if (!text) return;
   if (kind === 'ticket') { const t = {id:uid(), title:text, prio:d.prio, eta:d.eta, desc:d.desc.trim(), done:'', meeting:'', client:d.client.trim()}; state.tickets.push(t); draft = {}; refresh(); renderHead(true); renderList(); $('new-title').focus(); $('list').querySelector(`[data-k="t-${t.id}"]`).scrollIntoView({block:'nearest'}); if (!calm.matches) $('list').querySelector(`[data-f="t-${t.id}"]`).animate([{background:'var(--lift)'}, {background:'transparent'}], {duration:1400}); }
   if (kind === 'person') { const p = {id:uid(), name:text, role:'', details:'', points:[], log:[]}; state.people.push(p); save(); go('people', p.id); }
-  if (kind === 'meeting') { const p = {id:uid(), text:'', ticket:''}, m = {id:uid(), title:text, date:today(), points:[p]}; state.meetings.unshift(m); save(); go('meetings', m.id); focusPoint(p.id); }
+  if (kind === 'meeting') { const p = {id:uid(), text:'', ticket:''}, m = {id:uid(), title:text, date:today(), points:[p], client:d.client.trim()}; state.meetings.unshift(m); save(); go('meetings', m.id); focusPoint(p.id); }
   if (kind === 'point') { current().points.push({id:uid(), kind:f.dataset.kind, text}); refresh(); $('add-' + f.dataset.kind).focus(); }
   if (kind === 'log') { current().log.unshift({id:uid(), date:today(), text}); refresh(); $('add-log').focus(); }
 });
