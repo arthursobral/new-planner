@@ -58,7 +58,7 @@ main{display:flex;flex-direction:column;overflow:hidden;margin:10px 10px 10px 0;
 .body.t{transition:grid-template-columns .36s var(--out)}
 .body.split{grid-template-columns:minmax(0,1fr) 404px}
 .body.side{grid-template-columns:286px minmax(0,1fr)}
-#list,#detail{overflow:auto}
+#list,#detail{overflow:auto;position:relative} /* relative: prende os textos .sr, que senão esticam a página */
 #list{padding:6px 24px 48px}
 .side #list{padding:6px 8px 48px 24px}
 .side #detail{padding:6px 36px 60px 32px}
@@ -124,6 +124,7 @@ textarea.field{min-height:120px;line-height:1.55}
 .date.small{min-height:32px;padding:0 8px;margin-inline-start:-8px;color:var(--muted);font-size:14px}
 .date.small:hover{background:#ffffff0c;color:var(--ink)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair>:only-child{grid-column:1/-1}
 .pair .date,.pair input{width:100%;min-height:40px;background:var(--sheet);border:1px solid transparent;border-radius:10px;padding:0 12px}
 .pair .date:hover,.pair input:hover{border-color:var(--line)}
 /* criar ticket: só o título até clicar; aí abre descrição e campos */
@@ -374,11 +375,13 @@ function sample() {
       {id:'m2', title:'Planejamento com a gerência', date:plus(t,-6), points:[{id:'b1',text:'Orçamento do treinamento aprovado',ticket:''},{id:'b2',text:'Enviar previsão de férias da equipe',ticket:''}], client:''}]};
 }
 
+// Esperando o cliente, o prazo não depende de mim: a ETA fica guardada, mas não aparece nem conta como atraso.
+const etaOf = t => t.status === 'waiting' ? '' : t.eta;
 // Pura, para poder ser conferida em #teste.
 function groupTickets(tickets, t) {
   const order = {alta:0, media:1, baixa:2}, g = {doing:[], waiting:[], late:[], today:[], week:[], later:[], none:[], done:[]};
   for (const x of tickets) g[x.done ? 'done' : x.status === 'doing' || x.status === 'waiting' ? x.status : !x.eta ? 'none' : x.eta < t ? 'late' : x.eta === t ? 'today' : x.eta <= plus(t,7) ? 'week' : 'later'].push(x);
-  for (const k in g) g[k].sort((a,b) => k === 'done' ? b.done.localeCompare(a.done) : (a.eta || '9').localeCompare(b.eta || '9') || order[a.prio] - order[b.prio]);
+  for (const k in g) g[k].sort((a,b) => k === 'done' ? b.done.localeCompare(a.done) : (etaOf(a) || '9').localeCompare(etaOf(b) || '9') || order[a.prio] - order[b.prio]);
   return g;
 }
 
@@ -515,7 +518,7 @@ function renderSave() {
     (can && fileState === 'none' ? B('file:new','Salvar em arquivo JSON') : '') + (can ? B('file:open','Abrir arquivo') : B('import','Importar JSON')) + B('download','Baixar cópia');
 }
 const summary = () => {
-  const t = today(), n = f => state.tickets.filter(x => !x.done && f(x)).length, doing = n(x => x.status === 'doing'), late = n(x => x.eta && x.eta < t), now = n(x => x.eta === t), wait = n(x => x.status === 'waiting');
+  const t = today(), n = f => state.tickets.filter(x => !x.done && f(x)).length, doing = n(x => x.status === 'doing'), late = n(x => etaOf(x) && etaOf(x) < t), now = n(x => etaOf(x) === t), wait = n(x => x.status === 'waiting');
   return [doing && `${doing} em progresso`, late && `${late} ${late > 1 ? 'atrasados' : 'atrasado'}`, now && `${now} para hoje`, wait && `${wait} aguardando cliente`].filter(Boolean).join(', ') || 'Nada vencendo hoje';
 };
 let draft = {}; // o que está sendo escrito sobrevive a trocar de seção
@@ -532,7 +535,7 @@ const ticketRow = t => `<li class="ticket ${t.done ? 'done' : ''} ${t.id === pic
   <span class="check"><input type="checkbox" data-act="done:${t.id}" data-k="c-${t.id}" ${t.done ? 'checked' : ''} aria-label="Concluir ${esc(t.title)}">${I.check}</span>
   <i class="mark ${t.prio}" title="Prioridade ${PRIO[t.prio].toLowerCase()}"></i>
   <button data-act="pick:${t.id}" data-k="t-${t.id}"><b><span>${esc(t.title) || 'Sem título'}</span></b><span class="sr">Prioridade ${PRIO[t.prio].toLowerCase()}</span>${t.desc ? `<small>${esc(t.desc)}</small>` : ''}</button>
-  <span class="meta">${t.done ? '' : `<span class="prio-pick stat"><select data-b="tickets:${t.id}:status" data-k="s-${t.id}" aria-label="Status de ${esc(t.title)}" title="Mudar status">${Object.entries(STATUS).map(([k,v]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${v}</option>`).join('')}</select></span>`}${t.client ? `<button class="client" data-act="client:${t.id}" title="Mudar cliente">${esc(t.client)}</button>` : t.done ? '' : `<button class="client none" data-act="client:${t.id}">${I.plus}Cliente</button>`}<span class="when ${!t.done && t.eta && t.eta < today() ? 'over' : ''}">${near(t.done || t.eta)}</span></span></li>`;
+  <span class="meta">${t.done ? '' : `<span class="prio-pick stat"><select data-b="tickets:${t.id}:status" data-k="s-${t.id}" aria-label="Status de ${esc(t.title)}" title="Mudar status">${Object.entries(STATUS).map(([k,v]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${v}</option>`).join('')}</select></span>`}${t.client ? `<button class="client" data-act="client:${t.id}" title="Mudar cliente">${esc(t.client)}</button>` : t.done ? '' : `<button class="client none" data-act="client:${t.id}">${I.plus}Cliente</button>`}<span class="when ${!t.done && etaOf(t) && t.eta < today() ? 'over' : ''}">${near(t.done || etaOf(t))}</span></span></li>`;
 let doneOpen = false;
 function renderList() {
   let html;
@@ -568,7 +571,7 @@ function renderDetail() {
     paint($('detail'), `<div class="panel"><div class="top">${title('title','Título')}${X('close','Fechar')}</div>
       ${x.done ? '' : `<fieldset class="fit"><legend>Status</legend>${Object.entries(STATUS).map(([k,v]) => `<label><input type="radio" name="status" value="${k}" data-b="${b}:status" data-k="status-${k}" ${x.status === k ? 'checked' : ''}>${v}</label>`).join('')}</fieldset>`}
       <fieldset><legend>Prioridade</legend>${Object.entries(PRIO).map(([k,v]) => `<label><i class="mark ${k}"></i><input type="radio" name="prio" value="${k}" data-b="${b}:prio" data-k="prio-${k}" ${x.prio === k ? 'checked' : ''}>${v}</label>`).join('')}</fieldset>
-      <div class="pair"><div><span class="label">ETA</span>${dateField(b + ':eta', x.eta, 'ETA')}</div><div><span class="label">Cliente</span>${clientField(`data-b="${b}:client" data-k="client"`, x.client)}</div></div>
+      <div class="pair">${x.status === 'waiting' && !x.done ? '' : `<div><span class="label">ETA</span>${dateField(b + ':eta', x.eta, 'ETA')}</div>`}<div><span class="label">Cliente</span>${clientField(`data-b="${b}:client" data-k="client"`, x.client)}</div></div>
       <label class="label" for="desc">Descrição</label><textarea class="field" id="desc" data-b="${b}:desc" data-k="desc">${esc(x.desc)}</textarea><div class="links" id="links">${links(x.desc)}</div>
       ${m ? `<span class="label">Veio da reunião</span><button class="link" data-act="go:meetings:${m.id}">${esc(m.title) || 'Sem título'}</button>` : ''}
       <div class="foot"><span></span><button class="link danger" data-act="del">Excluir ticket</button></div></div>`, scope);
@@ -826,7 +829,7 @@ if (location.hash === '#teste') {
   const g = groupTickets([a,b,c,d,e,f,g0], t), ok = [];
   ok.push(g.late[0] === a && g.late.length === 1, g.today[0] === c && g.today[1] === b, g.week[0] === d && g.week.length === 1, g.later[0] === e, g.none[0] === f, g.done[0] === g0);
   const h = groupTickets([{...a, status:'doing'}, {...f, status:'doing'}, {...b, status:'waiting'}, {...g0, status:'doing'}], t);
-  ok.push(h.doing.length === 2 && !h.doing[1].eta, h.waiting.length === 1, h.late.length === 0, h.done.length === 1);
+  ok.push(h.doing.length === 2 && !h.doing[1].eta, h.waiting.length === 1, etaOf(h.waiting[0]) === '' && h.waiting[0].eta === t, h.late.length === 0, h.done.length === 1);
   ok.push(plus('2028-02-28',1) === '2028-02-29', plus('2026-12-31',1) === '2027-01-01');
   ok.push(monthDays('2026-12-11')[0] === '2026-11-29', monthDays('2026-12-11')[41] === '2027-01-09', monthDays('2026-02-10')[0] === '2026-02-01');
   ok.push(links('ver https://a.com/x?b=1. e javascript:alert(1)') === '<a href="https://a.com/x?b=1" target="_blank" rel="noopener noreferrer">https://a.com/x?b=1</a>');
