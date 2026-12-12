@@ -187,6 +187,9 @@ textarea.field{min-height:120px;line-height:1.55}
 .group{margin-bottom:22px}
 .group>h2,.group>summary{padding:6px 12px;color:var(--muted)}
 .late>h2{color:var(--alta)}
+.doing>h2{color:var(--bone)}
+.doing .ticket:not(.picked){background:#ffffff08}.doing .ticket:not(.picked):hover{background:#ffffff12}
+.doing li+li{margin-top:4px}
 .group>summary{display:flex;align-items:center;gap:6px;cursor:pointer;width:max-content;border-radius:10px;font-weight:600;font-size:15px;list-style:none}
 .group>summary:hover{color:var(--ink);background:#ffffff0c}
 summary svg{transition:rotate .24s var(--out)}
@@ -209,8 +212,13 @@ details[open]::details-content{height:auto;opacity:1}
 .client{max-width:180px;min-height:30px;padding:0 8px;border-radius:8px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .client.none{display:flex;align-items:center;gap:5px;color:var(--muted)}.client.none svg{width:12px;height:12px}
 .client:hover{background:#ffffff14;color:var(--ink)}
+/* o status da linha só aparece ao passar o mouse: o grupo já diz qual é */
+.stat select{min-height:30px;padding:0 8px;font-size:14px;border-radius:8px;color:var(--muted);opacity:0;transition:opacity .16s,background-color .16s}
+.ticket:hover .stat select,.stat select:focus-visible,.stat select:open{opacity:1}
+.stat select:hover{color:var(--ink)}
+.prio-pick.stat option::before{display:none}
 .when{min-width:52px;text-align:end;font-variant-numeric:tabular-nums}
-.late .when{color:var(--alta)}
+.when.over{color:var(--alta)}
 .check{position:relative;display:grid;place-items:center;width:22px;height:22px}
 .check::before{content:"";position:absolute;inset:-11px}
 .check input{position:absolute;inset:0;margin:0;width:100%;height:100%;appearance:none;border:1.5px solid #8d757c;border-radius:8px;cursor:pointer;transition:background-color .18s,border-color .18s}
@@ -224,6 +232,7 @@ legend,.label{display:block;font-size:14px;color:var(--muted);padding:0;margin:1
 legend{margin-top:0}
 .top{display:flex;align-items:flex-start;gap:14px}.top .x{margin-inline-end:-8px}
 fieldset label{flex:1;position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:40px;border-radius:10px;color:var(--muted)}
+fieldset.fit label{flex:1 1 auto;padding:0 10px;white-space:nowrap}
 fieldset label:hover{background:#ffffff0c}
 fieldset label:has(:checked){background:var(--lift);color:var(--ink)}
 fieldset label:has(:focus-visible){outline:2px solid var(--bone);outline-offset:1px}
@@ -271,6 +280,7 @@ fieldset input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width
   .save{padding:6px 10px 0;display:flex;flex-wrap:wrap;gap:0 14px;align-items:center}.save p{margin:0;width:100%}
   main{flex:1;min-height:0;margin:0;border-radius:18px 18px 0 0}
   .head,.sample{padding-inline:16px}.head{padding-block:16px 12px}h1{font-size:26px}
+  .stat{display:none}
   .meta{flex-direction:column;align-items:flex-end;gap:0}.client{max-width:110px}
   #list,.side #list{padding-inline:6px}.side #detail{padding-inline:16px}
   .body.side{grid-template-columns:minmax(0,1fr)}
@@ -278,7 +288,7 @@ fieldset input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width
   .t .panel{margin-inline:10px}
   [data-form=meeting]{flex-wrap:wrap}[data-form=meeting]>input:first-child{flex-basis:100%}[data-form=meeting] .btn{margin-inline-start:auto}
 }
-@media(hover:none){.item>.x{opacity:1}}
+@media(hover:none){.item>.x,.stat select{opacity:1}}
 @media(prefers-reduced-motion:reduce){*,::before,::after,::details-content{transition-duration:.01s!important}button:active{scale:1}}
 </style>
 </head>
@@ -304,6 +314,7 @@ fieldset input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width
 const $ = id => document.getElementById(id);
 const KEY = 'planner';
 const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'};
+const STATUS = {todo:'A fazer', doing:'Em progresso', waiting:'Aguardando cliente'};
 const VIEWS = {tickets:'Tickets', people:'Equipe', meetings:'Reuniões'};
 const icon = d => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const I = {x:icon('M4 4l8 8M12 4l-8 8'), plus:icon('M8 3v10M3 8h10'), minus:icon('M3 8h10'), check:icon('M3.5 8.5l3 3 6-7'), back:icon('M10 3L5 8l5 5'), open:icon('M6 3l5 5-5 5'), go:icon('M3 8h10M9 4l4 4-4 4')};
@@ -331,7 +342,7 @@ function clean(raw) {
   const arr = (v, f) => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object').map(f);
   return {
     v: 1, at: s(raw.at), sample: raw.sample === true,
-    tickets: arr(raw.tickets, t => ({id:id(t.id), title:s(t.title), prio:Object.hasOwn(PRIO, t.prio) ? t.prio : 'media', eta:day(t.eta), desc:s(t.desc), done:day(t.done), meeting:s(t.meeting), client:s(t.client)})),
+    tickets: arr(raw.tickets, t => ({id:id(t.id), title:s(t.title), prio:Object.hasOwn(PRIO, t.prio) ? t.prio : 'media', eta:day(t.eta), desc:s(t.desc), done:day(t.done), meeting:s(t.meeting), client:s(t.client), status:Object.hasOwn(STATUS, t.status) ? t.status : 'todo'})),
     people: arr(raw.people, p => ({id:id(p.id), name:s(p.name), role:s(p.role), details:s(p.details),
       points: arr(p.points, x => ({id:id(x.id), kind:x.kind === 'neg' ? 'neg' : 'pos', text:s(x.text)})),
       log: arr(p.log, x => ({id:id(x.id), date:day(x.date) || today(), text:s(x.text)}))})),
@@ -345,14 +356,14 @@ function sample() {
   const t = today(), P = (kind, text) => ({id:uid(), kind, text}), L = (n, text) => ({id:uid(), date:plus(t,n), text});
   return {v:1, at:'', sample:true,
     tickets:[
-      {id:'t1', title:'Enviar cronograma revisado ao cliente', prio:'alta', eta:plus(t,-2), desc:'Incluir a nova data de homologação e avisar o time comercial antes.', done:'', meeting:'', client:'Banco Aurora'},
-      {id:'t2', title:'Fechar escala de plantão do mês', prio:'alta', eta:t, desc:'Falta confirmar a segunda quinzena com a Lívia.', done:'', meeting:'', client:''},
-      {id:'t3', title:'Revisar documento de mapeamento', prio:'media', eta:t, desc:'', done:'', meeting:'m1', client:'Banco Aurora'},
-      {id:'t4', title:'Preparar pauta do 1:1 com Renato', prio:'media', eta:plus(t,3), desc:'Retomar a conversa sobre estimativas.', done:'', meeting:'', client:''},
-      {id:'t5', title:'Pedir acesso ao ambiente de testes', prio:'baixa', eta:plus(t,5), desc:'', done:'', meeting:'', client:'Banco Litoral'},
-      {id:'t6', title:'Planejar treinamento interno', prio:'media', eta:plus(t,18), desc:'Duas sessões de uma hora. Ver quem quer apresentar.', done:'', meeting:'', client:''},
-      {id:'t7', title:'Organizar a pasta de modelos', prio:'baixa', eta:'', desc:'', done:'', meeting:'', client:''},
-      {id:'t8', title:'Responder auditoria de acessos', prio:'alta', eta:plus(t,-4), desc:'', done:plus(t,-4), meeting:'', client:'Banco Litoral'}],
+      {id:'t1', title:'Enviar cronograma revisado ao cliente', prio:'alta', eta:plus(t,-2), desc:'Incluir a nova data de homologação e avisar o time comercial antes.', done:'', meeting:'', client:'Banco Aurora', status:'waiting'},
+      {id:'t2', title:'Fechar escala de plantão do mês', prio:'alta', eta:t, desc:'Falta confirmar a segunda quinzena com a Lívia.', done:'', meeting:'', client:'', status:'todo'},
+      {id:'t3', title:'Revisar documento de mapeamento', prio:'media', eta:t, desc:'', done:'', meeting:'m1', client:'Banco Aurora', status:'doing'},
+      {id:'t4', title:'Preparar pauta do 1:1 com Renato', prio:'media', eta:plus(t,3), desc:'Retomar a conversa sobre estimativas.', done:'', meeting:'', client:'', status:'todo'},
+      {id:'t5', title:'Pedir acesso ao ambiente de testes', prio:'baixa', eta:plus(t,5), desc:'', done:'', meeting:'', client:'Banco Litoral', status:'todo'},
+      {id:'t6', title:'Planejar treinamento interno', prio:'media', eta:plus(t,18), desc:'Duas sessões de uma hora. Ver quem quer apresentar.', done:'', meeting:'', client:'', status:'todo'},
+      {id:'t7', title:'Organizar a pasta de modelos', prio:'baixa', eta:'', desc:'', done:'', meeting:'', client:'', status:'todo'},
+      {id:'t8', title:'Responder auditoria de acessos', prio:'alta', eta:plus(t,-4), desc:'', done:plus(t,-4), meeting:'', client:'Banco Litoral', status:'todo'}],
     people:[
       {id:'p1', name:'Lívia Prado', role:'Analista sênior', details:'Quer assumir a liderança técnica de um projeto no próximo semestre.', points:[P('pos','Antecipa problemas e avisa cedo, sempre com uma proposta'),P('pos','Documentação clara, que o time reaproveita'),P('neg','Assume tarefas demais em vez de delegar')], log:[L(-3,'Conduziu sozinha a reunião com o cliente. Retorno muito bom.'),L(-16,'Ajudou o Caio a destravar a entrega da semana.')]},
       {id:'p2', name:'Renato Melo', role:'Analista pleno', details:'', points:[P('pos','Qualidade técnica consistente'),P('neg','Estimativas curtas demais, sem folga para testes')], log:[L(-8,'Entrega atrasou dois dias. Conversamos sobre avisar antes.')]},
@@ -365,9 +376,9 @@ function sample() {
 
 // Pura, para poder ser conferida em #teste.
 function groupTickets(tickets, t) {
-  const order = {alta:0, media:1, baixa:2}, g = {late:[], today:[], week:[], later:[], none:[], done:[]};
-  for (const x of tickets) g[x.done ? 'done' : !x.eta ? 'none' : x.eta < t ? 'late' : x.eta === t ? 'today' : x.eta <= plus(t,7) ? 'week' : 'later'].push(x);
-  for (const k in g) g[k].sort((a,b) => k === 'done' ? b.done.localeCompare(a.done) : a.eta.localeCompare(b.eta) || order[a.prio] - order[b.prio]);
+  const order = {alta:0, media:1, baixa:2}, g = {doing:[], waiting:[], late:[], today:[], week:[], later:[], none:[], done:[]};
+  for (const x of tickets) g[x.done ? 'done' : x.status === 'doing' || x.status === 'waiting' ? x.status : !x.eta ? 'none' : x.eta < t ? 'late' : x.eta === t ? 'today' : x.eta <= plus(t,7) ? 'week' : 'later'].push(x);
+  for (const k in g) g[k].sort((a,b) => k === 'done' ? b.done.localeCompare(a.done) : (a.eta || '9').localeCompare(b.eta || '9') || order[a.prio] - order[b.prio]);
   return g;
 }
 
@@ -504,10 +515,8 @@ function renderSave() {
     (can && fileState === 'none' ? B('file:new','Salvar em arquivo JSON') : '') + (can ? B('file:open','Abrir arquivo') : B('import','Importar JSON')) + B('download','Baixar cópia');
 }
 const summary = () => {
-  const g = groupTickets(state.tickets, today()), out = [];
-  if (g.late.length) out.push(`${g.late.length} ${g.late.length > 1 ? 'atrasados' : 'atrasado'}`);
-  if (g.today.length) out.push(`${g.today.length} para hoje`);
-  return out.join(', ') || 'Nada vencendo hoje';
+  const t = today(), n = f => state.tickets.filter(x => !x.done && f(x)).length, doing = n(x => x.status === 'doing'), late = n(x => x.eta && x.eta < t), now = n(x => x.eta === t), wait = n(x => x.status === 'waiting');
+  return [doing && `${doing} em progresso`, late && `${late} ${late > 1 ? 'atrasados' : 'atrasado'}`, now && `${now} para hoje`, wait && `${wait} aguardando cliente`].filter(Boolean).join(', ') || 'Nada vencendo hoje';
 };
 let draft = {}; // o que está sendo escrito sobrevive a trocar de seção
 function renderHead(open = draft.title || draft.desc) {
@@ -523,14 +532,14 @@ const ticketRow = t => `<li class="ticket ${t.done ? 'done' : ''} ${t.id === pic
   <span class="check"><input type="checkbox" data-act="done:${t.id}" data-k="c-${t.id}" ${t.done ? 'checked' : ''} aria-label="Concluir ${esc(t.title)}">${I.check}</span>
   <i class="mark ${t.prio}" title="Prioridade ${PRIO[t.prio].toLowerCase()}"></i>
   <button data-act="pick:${t.id}" data-k="t-${t.id}"><b><span>${esc(t.title) || 'Sem título'}</span></b><span class="sr">Prioridade ${PRIO[t.prio].toLowerCase()}</span>${t.desc ? `<small>${esc(t.desc)}</small>` : ''}</button>
-  <span class="meta">${t.client ? `<button class="client" data-act="client:${t.id}" title="Mudar cliente">${esc(t.client)}</button>` : t.done ? '' : `<button class="client none" data-act="client:${t.id}">${I.plus}Cliente</button>`}<span class="when">${near(t.done || t.eta)}</span></span></li>`;
+  <span class="meta">${t.done ? '' : `<span class="prio-pick stat"><select data-b="tickets:${t.id}:status" data-k="s-${t.id}" aria-label="Status de ${esc(t.title)}" title="Mudar status">${Object.entries(STATUS).map(([k,v]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${v}</option>`).join('')}</select></span>`}${t.client ? `<button class="client" data-act="client:${t.id}" title="Mudar cliente">${esc(t.client)}</button>` : t.done ? '' : `<button class="client none" data-act="client:${t.id}">${I.plus}Cliente</button>`}<span class="when ${!t.done && t.eta && t.eta < today() ? 'over' : ''}">${near(t.done || t.eta)}</span></span></li>`;
 let doneOpen = false;
 function renderList() {
   let html;
   if (view === 'tickets') {
     const g = groupTickets(state.tickets, today());
     $('sum').textContent = summary();
-    html = [['late','Atrasados'],['today','Hoje'],['week','Próximos 7 dias'],['later','Mais tarde'],['none','Sem ETA']].filter(([k]) => g[k].length)
+    html = [['doing',STATUS.doing],['late','Atrasados'],['today','Hoje'],['week','Próximos 7 dias'],['later','Mais tarde'],['none','Sem ETA'],['waiting',STATUS.waiting]].filter(([k]) => g[k].length)
       .map(([k,v]) => `<section class="group ${k}"><h2 data-f="g-${k}">${v}</h2><ul>${g[k].map(ticketRow).join('')}</ul></section>`).join('')
       || '<p class="empty">Nenhum ticket em aberto. Escreva o primeiro no campo acima e aperte Enter.</p>';
     if (g.done.length) html += `<details class="group" ${doneOpen ? 'open' : ''}><summary data-f="g-done">${I.open}Concluídos (${g.done.length})</summary><ul>${g.done.map(ticketRow).join('')}</ul></details>`;
@@ -557,6 +566,7 @@ function renderDetail() {
   if (view === 'tickets') {
     const m = state.meetings.find(m => m.id === x.meeting);
     paint($('detail'), `<div class="panel"><div class="top">${title('title','Título')}${X('close','Fechar')}</div>
+      ${x.done ? '' : `<fieldset class="fit"><legend>Status</legend>${Object.entries(STATUS).map(([k,v]) => `<label><input type="radio" name="status" value="${k}" data-b="${b}:status" data-k="status-${k}" ${x.status === k ? 'checked' : ''}>${v}</label>`).join('')}</fieldset>`}
       <fieldset><legend>Prioridade</legend>${Object.entries(PRIO).map(([k,v]) => `<label><i class="mark ${k}"></i><input type="radio" name="prio" value="${k}" data-b="${b}:prio" data-k="prio-${k}" ${x.prio === k ? 'checked' : ''}>${v}</label>`).join('')}</fieldset>
       <div class="pair"><div><span class="label">ETA</span>${dateField(b + ':eta', x.eta, 'ETA')}</div><div><span class="label">Cliente</span>${clientField(`data-b="${b}:client" data-k="client"`, x.client)}</div></div>
       <label class="label" for="desc">Descrição</label><textarea class="field" id="desc" data-b="${b}:desc" data-k="desc">${esc(x.desc)}</textarea><div class="links" id="links">${links(x.desc)}</div>
@@ -631,7 +641,7 @@ const actions = {
   convert: id => {
     const m = current(), p = m.points.find(p => p.id === id);
     if (!p.text.trim()) return focusPoint(id);
-    const t = {id:uid(), title:p.text.trim(), prio:'media', eta:'', desc:'', done:'', meeting:m.id, client:m.client.trim()};
+    const t = {id:uid(), title:p.text.trim(), prio:'media', eta:'', desc:'', done:'', meeting:m.id, client:m.client.trim(), status:'todo'};
     state.tickets.push(t); p.ticket = t.id; refresh(); toast('Ticket criado, com prioridade média e sem ETA.');
   },
   reset: () => { const old = state; state = blank(); resetPick(); save(); renderAll(); toast('Exemplos removidos.', () => { state = old; resetPick(); save(); renderAll(); }); },
@@ -640,6 +650,7 @@ const actions = {
   undo: () => { $('toast').hidden = true; const f = undo; undo = null; f?.(); renderAll(); },
 };
 document.addEventListener('click', e => {
+  if (e.target.closest('.stat')) return; // o menu de status não abre o ticket
   const el = e.target.closest('[data-act]') || e.target.closest('.ticket')?.querySelector('[data-act^="pick:"]');
   if (el) { const [a, ...args] = el.dataset.act.split(':'); if (a === 'cal') openCal(el); else actions[a](...args); }
   // Clicar fora fecha o ticket. Selecionar texto no painel e soltar o mouse fora dele não conta.
@@ -742,7 +753,7 @@ document.addEventListener('input', e => {
   obj[field] = el.value;
   save(); renderList();
   if (el.id === 'desc') $('links').innerHTML = links(el.value);
-  if ('date' in el.dataset) renderDetail();
+  if ('date' in el.dataset || field === 'status') renderDetail();
 });
 document.addEventListener('keydown', e => {
   const el = e.target;
@@ -772,7 +783,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = Object.fromEntries(new FormData(f)), kind = f.dataset.form, text = (d.title ?? d.name ?? d.text).trim();
   if (!text) return;
-  if (kind === 'ticket') { const t = {id:uid(), title:text, prio:d.prio, eta:d.eta, desc:d.desc.trim(), done:'', meeting:'', client:d.client.trim()}; state.tickets.push(t); draft = {}; refresh(); renderHead(true); renderList(); $('new-title').focus(); $('list').querySelector(`[data-k="t-${t.id}"]`).scrollIntoView({block:'nearest'}); if (!calm.matches) $('list').querySelector(`[data-f="t-${t.id}"]`).animate([{background:'var(--lift)'}, {background:'transparent'}], {duration:1400}); }
+  if (kind === 'ticket') { const t = {id:uid(), title:text, prio:d.prio, eta:d.eta, desc:d.desc.trim(), done:'', meeting:'', client:d.client.trim(), status:'todo'}; state.tickets.push(t); draft = {}; refresh(); renderHead(true); renderList(); $('new-title').focus(); $('list').querySelector(`[data-k="t-${t.id}"]`).scrollIntoView({block:'nearest'}); if (!calm.matches) $('list').querySelector(`[data-f="t-${t.id}"]`).animate([{background:'var(--lift)'}, {background:'transparent'}], {duration:1400}); }
   if (kind === 'person') { const p = {id:uid(), name:text, role:'', details:'', points:[], log:[]}; state.people.push(p); save(); go('people', p.id); }
   if (kind === 'meeting') { const p = {id:uid(), text:'', ticket:''}, m = {id:uid(), title:text, date:today(), points:[p], client:d.client.trim()}; state.meetings.unshift(m); save(); go('meetings', m.id); focusPoint(p.id); }
   if (kind === 'point') { current().points.push({id:uid(), kind:f.dataset.kind, text}); refresh(); $('add-' + f.dataset.kind).focus(); }
@@ -814,12 +825,15 @@ if (location.hash === '#teste') {
   const a = T('2026-12-29'), b = T(t,'baixa'), c = T(t,'alta'), d = T('2027-01-06'), e = T('2027-01-07'), f = T(''), g0 = T('2026-12-01','alta',t);
   const g = groupTickets([a,b,c,d,e,f,g0], t), ok = [];
   ok.push(g.late[0] === a && g.late.length === 1, g.today[0] === c && g.today[1] === b, g.week[0] === d && g.week.length === 1, g.later[0] === e, g.none[0] === f, g.done[0] === g0);
+  const h = groupTickets([{...a, status:'doing'}, {...f, status:'doing'}, {...b, status:'waiting'}, {...g0, status:'doing'}], t);
+  ok.push(h.doing.length === 2 && !h.doing[1].eta, h.waiting.length === 1, h.late.length === 0, h.done.length === 1);
   ok.push(plus('2028-02-28',1) === '2028-02-29', plus('2026-12-31',1) === '2027-01-01');
   ok.push(monthDays('2026-12-11')[0] === '2026-11-29', monthDays('2026-12-11')[41] === '2027-01-09', monthDays('2026-02-10')[0] === '2026-02-01');
   ok.push(links('ver https://a.com/x?b=1. e javascript:alert(1)') === '<a href="https://a.com/x?b=1" target="_blank" rel="noopener noreferrer">https://a.com/x?b=1</a>');
   let refused = false; try { clean({tickets:[]}); } catch { refused = true; } ok.push(refused);
   const s = sample(); ok.push(JSON.stringify(clean(JSON.parse(JSON.stringify(s)))) === JSON.stringify(s));
   ok.push(clean({tickets:[{id:'"><img>', prio:'constructor', eta:'x'}], people:[], meetings:[]}).tickets[0].prio === 'media');
+  ok.push(clean({tickets:[{title:'antigo'}], people:[], meetings:[]}).tickets[0].status === 'todo');
   document.title = ok.every(Boolean) ? 'TESTE OK' : 'TESTE FALHOU ' + ok.map((v,i) => v ? '' : i).filter(String).join();
   console.log(document.title);
 }
